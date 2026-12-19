@@ -1,0 +1,266 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helpers for verified identity and organizer allow-list lookup
+    function hasVerifiedEmail() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function callerEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isOrganizer() {
+      return hasVerifiedEmail()
+        && exists(/databases/$(database)/documents/organizers/$(request.auth.token.email.lower()));
+    }
+
+    function validEventFields(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'tagline', 'description', 'venue', 'status',
+          'startAt', 'endAt', 'registrationOpen', 'registrationStart',
+          'registrationEnd', 'capacity', 'registeredCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'tagline', 'description', 'venue', 'status',
+          'startAt', 'endAt', 'registrationOpen', 'registrationStart',
+          'registrationEnd', 'capacity', 'registeredCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.tagline is string && data.tagline.size() <= 140
+        && data.description is string && data.description.size() <= 2000
+        && data.venue is string && data.venue.size() >= 2 && data.venue.size() <= 140
+        && data.startAt is timestamp
+        && (data.endAt == null || (data.endAt is timestamp && data.endAt >= data.startAt))
+        && data.registrationOpen is bool
+        && (data.registrationStart == null || data.registrationStart is timestamp)
+        && (data.registrationEnd == null || data.registrationEnd is timestamp)
+        && (
+          data.registrationStart == null
+          || data.registrationEnd == null
+          || data.registrationEnd >= data.registrationStart
+        )
+        // capacity = 0 or null means unlimited capacity
+        && (data.capacity == null || (data.capacity is int && data.capacity >= 0 && data.capacity <= 100000))
+        && data.registeredCount is int && data.registeredCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasCapacityForIncrement(evData, nextCount) {
+      return evData.capacity == null
+        || evData.capacity == 0
+        || nextCount <= evData.capacity;
+    }
+
+    function isEventBookableNow(evData) {
+      return evData.status == 'published'
+        && evData.registrationOpen == true
+        && (evData.registrationStart == null || request.time >= evData.registrationStart)
+        && (evData.registrationEnd == null || request.time <= evData.registrationEnd)
+        && (evData.endAt == null || request.time <= evData.endAt);
+    }
+
+    function validRegistrationPayload(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.rollNumber is string && data.rollNumber.matches('^[0-9]{3,12}$')
+        && data.branch is string && data.branch in ['CSE', 'IT', 'ECE', 'EEE', 'Mechanical', 'Civil', 'Other']
+        && data.year is string && data.year in ['1st', '2nd', '3rd', '4th']
+        && (
+          data.phone == null
+          || (data.phone is string && (data.phone == '' || data.phone.matches('^[0-9]{10}$')))
+        )
+        && (
+          data.photoURL == null
+          || (data.photoURL is string && data.photoURL.size() <= 500)
+        )
+        && data.passSeed is string && data.passSeed.matches('^[0-9a-f]{64}$');
+    }
+
+    // =========================================================================
+    // Organizer allow-list: signed-in user may only check their own email doc
+    // =========================================================================
+    match /organizers/{email} {
+      allow get: if hasVerifiedEmail() && email == callerEmail();
+      allow list, write: if false;
+    }
+
+    // =========================================================================
+    // Collection-group rule for student "My Registrations" & organizer queries
+    // =========================================================================
+    match /{path=**}/registrations/{uid} {
+      allow read: if (request.auth != null && resource.data.uid == request.auth.uid) || isOrganizer();
+    }
+
+    // =========================================================================
+    // Multi-Event Catalog & Event-Scoped Subcollections
+    // =========================================================================
+    match /events/{eventId} {
+      // Unauthenticated users can read published events only; drafts/archived are organizer-only.
+      allow read: if (resource != null && resource.data.status == 'published') || isOrganizer();
+
+      allow create: if isOrganizer()
+        && eventId.matches('^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$')
+        && validEventFields(request.resource.data)
+        && request.resource.data.id == eventId
+        && request.resource.data.status in ['draft', 'published']
+        && request.resource.data.registeredCount == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if (
+          // Organizer management updates (registeredCount cannot be tampered with)
+          isOrganizer()
+          && validEventFields(request.resource.data)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.status in ['draft', 'published', 'archived']
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.registeredCount == resource.data.registeredCount
+          && (
+            request.resource.data.capacity == null
+            || request.resource.data.capacity == 0
+            || request.resource.data.capacity >= request.resource.data.registeredCount
+          )
+        )
+        || (
+          // Student atomic booking: exact +1 registeredCount bound to registration creation
+          hasVerifiedEmail()
+          && isEventBookableNow(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['registeredCount'])
+          && request.resource.data.registeredCount == resource.data.registeredCount + 1
+          && hasCapacityForIncrement(resource.data, request.resource.data.registeredCount)
+          && existsAfter(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid))
+          && getAfter(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid)).data.uid == request.auth.uid
+          && getAfter(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid)).data.eventId == eventId
+        )
+        || (
+          // Student atomic self-cancellation: exact -1 registeredCount bound to registration deletion
+          hasVerifiedEmail()
+          && resource.data.status == 'published'
+          && (resource.data.endAt == null || request.time <= resource.data.endAt)
+          && resource.data.registeredCount > 0
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['registeredCount'])
+          && request.resource.data.registeredCount == resource.data.registeredCount - 1
+          && exists(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid))
+          && get(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid)).data.status == 'registered'
+          && !existsAfter(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid))
+        );
+
+      // Only draft events can be deleted; published/archived events cannot be deleted.
+      allow delete: if isOrganizer() && resource.data.status == 'draft';
+
+      // Event-scoped student registrations
+      match /registrations/{uid} {
+        allow get: if (request.auth != null && request.auth.uid == uid) || isOrganizer();
+        allow list: if isOrganizer();
+
+        allow create: if hasVerifiedEmail()
+          && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/events/$(eventId))
+          && isEventBookableNow(get(/databases/$(database)/documents/events/$(eventId)).data)
+          && request.resource.data.keys().hasAll([
+            'uid', 'eventId', 'name', 'rollNumber', 'branch', 'year', 'email',
+            'phone', 'photoURL', 'passSeed', 'status',
+            'registeredAt', 'checkedInAt', 'checkedInBy'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'uid', 'eventId', 'name', 'rollNumber', 'branch', 'year', 'email',
+            'phone', 'photoURL', 'passSeed', 'status',
+            'registeredAt', 'checkedInAt', 'checkedInBy'
+          ])
+          && request.resource.data.uid == uid
+          && request.resource.data.eventId == eventId
+          && request.resource.data.email is string
+          && request.resource.data.email == callerEmail()
+          && validRegistrationPayload(request.resource.data)
+          && request.resource.data.status == 'registered'
+          && request.resource.data.registeredAt == request.time
+          && request.resource.data.checkedInAt == null
+          && request.resource.data.checkedInBy == null
+          && existsAfter(/databases/$(database)/documents/events/$(eventId)/rollNumbers/$(request.resource.data.rollNumber))
+          && getAfter(/databases/$(database)/documents/events/$(eventId)/rollNumbers/$(request.resource.data.rollNumber)).data.uid == uid
+          && getAfter(/databases/$(database)/documents/events/$(eventId)).data.registeredCount
+             == get(/databases/$(database)/documents/events/$(eventId)).data.registeredCount + 1
+          && hasCapacityForIncrement(
+            get(/databases/$(database)/documents/events/$(eventId)).data,
+            getAfter(/databases/$(database)/documents/events/$(eventId)).data.registeredCount
+          );
+
+        allow update: if isOrganizer()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'checkedInAt', 'checkedInBy'])
+          && request.resource.data.status in ['registered', 'checked_in']
+          && request.resource.data.status != resource.data.status
+          && (
+            (
+              request.resource.data.status == 'checked_in'
+              && request.resource.data.checkedInAt == request.time
+              && request.resource.data.checkedInBy == callerEmail()
+            )
+            ||
+            (
+              request.resource.data.status == 'registered'
+              && request.resource.data.checkedInAt == null
+              && request.resource.data.checkedInBy == null
+            )
+          );
+
+        allow delete: if hasVerifiedEmail()
+          && request.auth.uid == uid
+          && resource.data.status == 'registered'
+          && getAfter(/databases/$(database)/documents/events/$(eventId)).data.registeredCount
+             == get(/databases/$(database)/documents/events/$(eventId)).data.registeredCount - 1
+          && !existsAfter(/databases/$(database)/documents/events/$(eventId)/rollNumbers/$(resource.data.rollNumber));
+      }
+
+      // Per-event roll-number uniqueness lock
+      match /rollNumbers/{roll} {
+        allow get: if isOrganizer() || (request.auth != null && resource != null && resource.data.uid == request.auth.uid);
+        allow list: if false;
+
+        allow create: if hasVerifiedEmail()
+          && roll.matches('^[0-9]{3,12}$')
+          && request.resource.data.keys().hasAll(['uid', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid))
+          && getAfter(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid)).data.rollNumber == roll;
+
+        allow update: if false;
+
+        allow delete: if hasVerifiedEmail()
+          && resource.data.uid == request.auth.uid
+          && !existsAfter(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid))
+          && get(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid)).data.status == 'registered';
+      }
+
+      // Event-scoped audit log for check-ins and undos
+      match /checkinLog/{logId} {
+        allow read: if isOrganizer();
+
+        allow create: if isOrganizer()
+          && request.resource.data.keys().hasAll(['uid', 'rollNumber', 'action', 'by', 'at'])
+          && request.resource.data.keys().hasOnly(['uid', 'rollNumber', 'action', 'by', 'at'])
+          && request.resource.data.uid is string
+          && request.resource.data.rollNumber is string
+          && request.resource.data.action in ['check_in', 'undo']
+          && request.resource.data.by == callerEmail()
+          && request.resource.data.at == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // Default deny for everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

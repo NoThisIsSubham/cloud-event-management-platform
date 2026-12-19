@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0F1115" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F8F9FA" media="(prefers-color-scheme: light)">
+  <meta name="description" content="GDGC Events — discover campus tech events, claim rotating digital passes, and run live organizer check-in.">
+  <title>GDGC Events</title>
+
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+
+  <!-- Google-inspired geometric display, clean UI sans, and mono fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/style.css">
+
+  <!-- Pinned CDN libraries (no build step) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+</head>
+<body>
+  <!-- Fluid Google 4-color ambient aura backdrop -->
+  <div class="google-aura-bg" aria-hidden="true">
+    <div class="aura-orb aura-blue"></div>
+    <div class="aura-orb aura-red"></div>
+    <div class="aura-orb aura-yellow"></div>
+    <div class="aura-orb aura-green"></div>
+  </div>
+  <!-- Cursor-following fluid Google color splurge -->
+  <div class="cursor-splurge-layer" id="cursor-splurge-layer" aria-hidden="true">
+    <div class="splurge-blob splurge-1"></div>
+    <div class="splurge-blob splurge-2"></div>
+    <div class="splurge-blob splurge-3"></div>
+  </div>
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <!-- Screen reader live status announcements -->
+  <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Top utility & navigation bar -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-dna-line" aria-hidden="true"></div>
+    <button id="topbar-home-btn" class="topbar-brand topbar-brand-btn" type="button" aria-label="GDGC Events Home">
+      <svg class="gdgc-logo-mark" viewBox="0 0 44 26" width="34" height="20" aria-hidden="true">
+        <path d="M14.5 4.5L5.5 13" stroke="#EA4335" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="M5.5 13L14.5 21.5" stroke="#4285F4" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="M29.5 4.5L38.5 13" stroke="#FBBC04" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="M38.5 13L29.5 21.5" stroke="#34A853" stroke-width="4.2" stroke-linecap="round"/>
+      </svg>
+      <div class="topbar-brand-text">
+        <span class="gdgc-chip">GDGC</span>
+        <span id="topbar-event-name" class="topbar-title">Events</span>
+      </div>
+    </button>
+
+    <nav id="student-nav" class="topbar-nav" aria-label="Primary navigation">
+      <button class="nav-pill active" type="button" data-nav="discover" id="nav-discover">Discover</button>
+      <button class="nav-pill" type="button" data-nav="explore" id="nav-explore">Explore</button>
+      <button class="nav-pill hidden" type="button" data-nav="passes" id="nav-passes">
+        My Passes <span class="nav-count hidden" id="nav-passes-count">0</span>
+      </button>
+      <button class="nav-pill hidden" type="button" data-nav="account" id="nav-account">Account</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <span id="offline-badge" class="offline-pill hidden" role="status">
+        <span class="offline-dot" aria-hidden="true"></span>
+        Offline
+      </span>
+      <button id="btn-theme-toggle" class="icon-btn" type="button" aria-label="Switch color theme" title="Toggle theme">
+        <svg id="icon-theme-sun" class="lucide-icon hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+        </svg>
+        <svg id="icon-theme-moon" class="lucide-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+        </svg>
+      </button>
+      <button id="btn-mute-toggle" class="icon-btn hidden" type="button" aria-label="Toggle sound effects" title="Toggle sound">
+        <span id="mute-icon" class="icon-wrap" aria-hidden="true">
+          <svg id="icon-sound-on" class="lucide-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/>
+            <path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>
+          </svg>
+          <svg id="icon-sound-off" class="lucide-icon hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/>
+            <line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>
+          </svg>
+        </span>
+      </button>
+      <button id="btn-role-toggle" class="pill-btn hidden" type="button">
+        Organizer
+      </button>
+      <button id="btn-topbar-signin" class="pill-btn" type="button">
+        Sign in
+      </button>
+      <button id="btn-sign-out" class="ghost-btn hidden" type="button">
+        Sign out
+      </button>
+    </div>
+  </header>
+
+  <main id="app-root" class="app-root">
+    <!-- Global non-blocking alert banner -->
+    <div id="alert-banner" class="alert-banner hidden" role="alert">
+      <div class="alert-content">
+        <svg class="lucide-icon alert-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
+        </svg>
+        <p id="alert-banner-text"></p>
+      </div>
+      <button id="alert-banner-close" class="icon-btn-sm" type="button" aria-label="Dismiss message">
+        <svg class="lucide-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- VIEW: Loading Skeleton -->
+    <section id="view-loading" class="view active" aria-label="Loading">
+      <div class="skeleton-stack">
+        <div class="skeleton sk-pill"></div>
+        <div class="skeleton sk-title"></div>
+        <div class="skeleton sk-subtitle"></div>
+        <div class="skeleton sk-ticket"></div>
+      </div>
+    </section>
+
+    <!-- VIEW: Home / Discover -->
+    <section id="view-discover" class="view hidden" aria-label="Discover GDGC Events">
+      <div class="landing-wrap">
+        <div class="landing-copy">
+          <div class="eyebrow">
+            <svg class="eyebrow-gdgc" viewBox="0 0 44 26" width="22" height="13" aria-hidden="true">
+              <path d="M14.5 4.5L5.5 13" stroke="#EA4335" stroke-width="4.5" stroke-linecap="round"/>
+              <path d="M5.5 13L14.5 21.5" stroke="#4285F4" stroke-width="4.5" stroke-linecap="round"/>
+              <path d="M29.5 4.5L38.5 13" stroke="#FBBC04" stroke-width="4.5" stroke-linecap="round"/>
+              <path d="M38.5 13L29.5 21.5" stroke="#34A853" stroke-width="4.5" stroke-linecap="round"/>
+            </svg>
+            <span id="landing-tagline">Google Developer Groups on Campus</span>
+          </div>
+
+            <div class="hero-status-row" id="hero-status-row">
+            <span class="status-ribbon status-registered" id="hero-lifecycle-badge">Upcoming</span>
+            <span class="hero-spots-chip hidden" id="hero-spots-chip">Open</span>
+            <span class="hero-spots-chip hidden" id="hero-reg-chip">Registration Open</span>
+          </div>
+
+          <h1 class="hero-title" id="landing-title">GDGC Events</h1>
+          <p class="hero-meta" id="landing-meta">Discover upcoming sessions, workshops, and hackathons</p>
+
+          <p class="countdown-caption hidden" id="hero-countdown-caption">Registration closes in</p>
+          <div class="countdown-row" id="landing-countdown" aria-label="Countdown to featured event">
+            <div class="cd-box cd-blue"><span class="cd-num" id="cd-days">00</span><span class="cd-lbl">Days</span></div>
+            <div class="cd-box cd-red"><span class="cd-num" id="cd-hours">00</span><span class="cd-lbl">Hrs</span></div>
+            <div class="cd-box cd-yellow"><span class="cd-num" id="cd-mins">00</span><span class="cd-lbl">Min</span></div>
+            <div class="cd-box cd-green"><span class="cd-num" id="cd-secs">00</span><span class="cd-lbl">Sec</span></div>
+          </div>
+
+          <div class="cta-stack">
+            <button id="btn-hero-primary" class="primary-btn google-btn hidden" type="button">
+              <span>Explore event</span>
+            </button>
+            <div id="dual-auth-stack" class="dual-auth-stack">
+              <button id="btn-google-signin" class="primary-btn google-btn" type="button">
+                <svg class="google-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                  <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.23 1.18-3.25 0-6.01-2.2-7-5.16H1.01v3.14C3.05 21.2 7.21 24 12 24z"/>
+                  <path fill="#FBBC05" d="M5 14.01c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.15H1.01C.37 7.43 0 8.87 0 11.65s.37 4.22 1.01 5.5l3.99-3.14z"/>
+                  <path fill="#EA4335" d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.8 1.01 6.85l3.99 3.14c.99-2.96 3.75-5.24 7-5.24z"/>
+                </svg>
+                <span>Continue as Student</span>
+              </button>
+              <button id="btn-google-organizer" class="secondary-btn organizer-entry-btn" type="button">
+                <svg class="lucide-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+                  <path d="m9 12 2 2 4-4"/>
+                </svg>
+                <span>Organizer Access</span>
+              </button>
+            </div>
+            <div class="hero-secondary-actions">
+              <button id="btn-hero-details" class="ghost-btn hidden" type="button">Event details</button>
+              <button id="btn-hero-explore" class="ghost-btn" type="button">Browse all events</button>
+            </div>
+            <p class="hint-text" id="landing-domain-hint">Sign in once with your Google account to book events and claim rotating passes.</p>
+          </div>
+
+          <div id="hero-carousel-controls" class="hero-carousel-controls hidden">
+            <button id="btn-hero-prev" class="icon-btn" type="button" aria-label="Previous featured event">
+              <svg class="lucide-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <div id="hero-switcher" class="hero-switcher" role="tablist" aria-label="Featured events"></div>
+            <button id="btn-hero-next" class="icon-btn" type="button" aria-label="Next featured event">
+              <svg class="lucide-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Decorative floating GDGC ticket preview -->
+        <div class="landing-preview" aria-hidden="true">
+          <div class="preview-ambient-halo"></div>
+          <div class="ticket-card ticket-preview-float">
+            <div class="ticket-dna-bar"></div>
+            <div class="ticket-holo"></div>
+            <div class="ticket-top">
+              <div class="ticket-header">
+                <span class="ticket-kicker-wrap">
+                  <svg viewBox="0 0 44 26" width="20" height="12" aria-hidden="true">
+                    <path d="M14.5 4.5L5.5 13" stroke="#EA4335" stroke-width="4.5" stroke-linecap="round"/>
+                    <path d="M5.5 13L14.5 21.5" stroke="#4285F4" stroke-width="4.5" stroke-linecap="round"/>
+                    <path d="M29.5 4.5L38.5 13" stroke="#FBBC04" stroke-width="4.5" stroke-linecap="round"/>
+                    <path d="M38.5 13L29.5 21.5" stroke="#34A853" stroke-width="4.5" stroke-linecap="round"/>
+                  </svg>
+                  <span class="ticket-kicker">ADMIT ONE</span>
+                </span>
+                <span class="status-ribbon status-registered" id="preview-status-ribbon">Open</span>
+              </div>
+              <p class="ticket-event" id="preview-event-name">Campus Fest 2027</p>
+              <p class="ticket-venue" id="preview-event-venue">Main Auditorium</p>
+              <div class="ticket-grid">
+                <div><span class="lbl">ATTENDEE</span><span class="val" id="preview-holder-name">Your Name</span></div>
+                <div><span class="lbl">PASS TYPE</span><span class="val tabular">GDGC · EVT2</span></div>
+              </div>
+            </div>
+            <div class="ticket-tear">
+              <span class="notch notch-l"></span>
+              <span class="tear-line"></span>
+              <span class="notch notch-r"></span>
+            </div>
+            <div class="ticket-stub">
+              <div class="preview-qr-box">
+                <div class="preview-qr-grid"></div>
+              </div>
+              <span class="stub-caption">LIVE 30S ROTATING PASS</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Discovery shelves below Hero -->
+      <div id="discover-shelves" class="discover-shelves"></div>
+    </section>
+
+    <!-- VIEW: Explore Events -->
+    <section id="view-explore" class="view hidden" aria-label="Explore GDGC Events">
+      <div class="section-head">
+        <div>
+          <h1 class="page-title">Explore Events</h1>
+          <p class="muted-text">Published GDGC sessions, workshops, and flagship events.</p>
+        </div>
+      </div>
+
+      <div class="explore-controls">
+        <div class="search-input-box">
+          <svg class="lucide-icon search-lead-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <label for="explore-search-input" class="sr-only">Search events</label>
+          <input id="explore-search-input" type="search" class="field-input search-input" placeholder="Search by event name, venue, or topic…">
+        </div>
+
+        <div id="explore-filters" class="filter-row" role="tablist" aria-label="Filter events">
+          <button class="filter-chip active" type="button" data-filter="all">All</button>
+          <button class="filter-chip" type="button" data-filter="upcoming">Upcoming</button>
+          <button class="filter-chip" type="button" data-filter="ongoing">Ongoing</button>
+          <button class="filter-chip" type="button" data-filter="open">Open</button>
+          <button class="filter-chip" type="button" data-filter="closed">Full / Closed</button>
+          <button class="filter-chip" type="button" data-filter="completed">Completed</button>
+        </div>
+      </div>
+
+      <div id="explore-grid" class="events-grid"></div>
+    </section>
+
+    <!-- VIEW: Event Details -->
+    <section id="view-event-detail" class="view hidden" aria-label="Event Details">
+      <button id="btn-detail-back" class="ghost-btn back-btn" type="button">
+        <svg class="lucide-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6"/>
+        </svg>
+        <span>Back to events</span>
+      </button>
+
+      <article class="detail-card" id="detail-card">
+        <div class="ticket-dna-bar"></div>
+        <div class="detail-body">
+          <div class="detail-badges" id="detail-badges"></div>
+          <h1 class="detail-title" id="detail-title">—</h1>
+          <p class="detail-tagline" id="detail-tagline"></p>
+
+          <div class="detail-meta-grid">
+            <div class="detail-meta-item">
+              <span class="lbl">DATE & TIME</span>
+              <span class="val" id="detail-datetime">—</span>
+            </div>
+            <div class="detail-meta-item">
+              <span class="lbl">VENUE</span>
+              <span class="val" id="detail-venue">—</span>
+            </div>
+            <div class="detail-meta-item">
+              <span class="lbl">AVAILABILITY</span>
+              <span class="val tabular" id="detail-availability">—</span>
+            </div>
+            <div class="detail-meta-item">
+              <span class="lbl">REGISTRATION WINDOW</span>
+              <span class="val" id="detail-reg-window">Open now</span>
+            </div>
+          </div>
+
+          <div class="detail-capacity-wrap hidden" id="detail-capacity-wrap">
+            <div class="progress-track">
+              <div class="progress-fill" id="detail-capacity-fill"></div>
+            </div>
+          </div>
+
+          <div class="detail-description-box">
+            <h3>About this event</h3>
+            <p id="detail-description" class="detail-description">No description provided.</p>
+          </div>
+
+          <p id="detail-status-note" class="detail-status-note hidden"></p>
+
+          <div class="detail-actions">
+            <button id="btn-detail-primary" class="primary-btn" type="button">Register</button>
+            <button id="btn-detail-calendar" class="secondary-btn" type="button">Add to Calendar</button>
+            <button id="btn-detail-cancel" class="ghost-btn danger-ghost hidden" type="button">Cancel registration</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- VIEW: My Registrations -->
+    <section id="view-passes" class="view hidden" aria-label="My Registrations">
+      <div class="section-head">
+        <div>
+          <h1 class="page-title">My Registrations</h1>
+          <p class="muted-text">All your GDGC event bookings and rotating digital passes.</p>
+        </div>
+        <button id="btn-passes-explore" class="secondary-btn" type="button">Explore more events</button>
+      </div>
+      <div id="my-passes-container" class="passes-sections"></div>
+    </section>
+
+    <!-- VIEW: Student Account / Profile -->
+    <section id="view-account" class="view hidden" aria-label="Student Account">
+      <div class="account-card center-card">
+        <img id="account-avatar" class="account-avatar hidden" alt="" referrerpolicy="no-referrer">
+        <h2 id="account-name">Student</h2>
+        <p id="account-email" class="muted-text">—</p>
+        <div class="account-stats">
+          <div class="account-stat">
+            <span class="kpi-label">Registered</span>
+            <span class="kpi-val tabular" id="account-reg-count">0</span>
+          </div>
+          <div class="account-stat">
+            <span class="kpi-label">Checked In</span>
+            <span class="kpi-val tabular" id="account-in-count">0</span>
+          </div>
+        </div>
+        <dl id="account-profile-dl" class="review-list hidden"></dl>
+        <div class="account-actions">
+          <button id="btn-account-passes" class="primary-btn" type="button">View My Passes</button>
+          <button id="btn-account-signout" class="ghost-btn" type="button">Sign out</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: Registration Closed / Unavailable -->
+    <section id="view-closed" class="view hidden" aria-label="Registration status">
+      <div class="center-card">
+        <div class="empty-badge" id="closed-badge" aria-hidden="true">
+          <svg class="lucide-icon" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+        </div>
+        <h2 id="closed-title">Registrations are closed</h2>
+        <p id="closed-message" class="muted-text">New passes are no longer being issued for this event.</p>
+        <p id="closed-account" class="account-chip"></p>
+        <div style="margin-top:16px;">
+          <button id="btn-closed-explore" class="primary-btn" type="button">Explore other events</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: Registration Flow (one question per screen + live mini-ticket) -->
+    <section id="view-register" class="view hidden" aria-label="Event Registration">
+      <button id="btn-reg-cancel-flow" class="ghost-btn back-btn" type="button">
+        <svg class="lucide-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6"/>
+        </svg>
+        <span>Back to event details</span>
+      </button>
+
+      <div class="reg-layout">
+        <div class="reg-card">
+          <div class="reg-top">
+            <div class="progress-track" role="progressbar" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1" id="reg-progress-track">
+              <div class="progress-fill" id="reg-progress-fill"></div>
+            </div>
+            <div class="reg-meta-row">
+              <span class="step-label" id="reg-step-label">Step 1 of 6</span>
+              <span class="email-readonly" id="reg-email-chip"></span>
+            </div>
+          </div>
+
+          <form id="reg-form" novalidate>
+            <!-- Step 1: Name -->
+            <div class="reg-step active" data-step="0">
+              <label for="input-name" class="step-question">What's your full name?</label>
+              <p class="step-sub" id="reg-event-subtitle">Printed directly on your GDGC campus pass.</p>
+              <input id="input-name" name="name" type="text" class="field-input" autocomplete="name" maxlength="80" placeholder="e.g. Ananya Sharma" required>
+            </div>
+
+            <!-- Step 2: Roll number -->
+            <div class="reg-step" data-step="1">
+              <label for="input-roll" class="step-question">Enter your roll number</label>
+              <p class="step-sub">3–12 digits only (leading zeros are kept). One pass per roll number for this event.</p>
+              <input id="input-roll" name="rollNumber" type="text" inputmode="numeric" class="field-input tabular" maxlength="12" autocomplete="off" placeholder="e.g. 042019" required>
+            </div>
+
+            <!-- Step 3: Branch -->
+            <div class="reg-step" data-step="2">
+              <span class="step-question" id="label-branch">Which branch are you in?</span>
+              <p class="step-sub">Tap one option below.</p>
+              <div id="chips-branch" class="chip-grid" role="radiogroup" aria-labelledby="label-branch"></div>
+            </div>
+
+            <!-- Step 4: Year -->
+            <div class="reg-step" data-step="3">
+              <span class="step-question" id="label-year">Year of study?</span>
+              <p class="step-sub">Current academic year.</p>
+              <div id="chips-year" class="chip-grid" role="radiogroup" aria-labelledby="label-year"></div>
+            </div>
+
+            <!-- Step 5: Phone (optional) -->
+            <div class="reg-step" data-step="4">
+              <label for="input-phone" class="step-question">Phone number <span class="opt-tag">(optional)</span></label>
+              <p class="step-sub">10-digit mobile number for urgent gate updates, or skip.</p>
+              <input id="input-phone" name="phone" type="tel" inputmode="numeric" maxlength="10" class="field-input tabular" placeholder="9876543210">
+            </div>
+
+            <!-- Step 6: Review -->
+            <div class="reg-step" data-step="5">
+              <h2 class="step-question">Look good? Let's print it.</h2>
+              <p class="step-sub">Double-check your details before confirming your seat.</p>
+              <dl class="review-list" id="reg-review-list"></dl>
+            </div>
+
+            <p id="reg-error" class="inline-error hidden" role="alert"></p>
+
+            <div class="reg-nav">
+              <button type="button" id="btn-reg-back" class="ghost-btn">Back</button>
+              <button type="button" id="btn-reg-next" class="primary-btn">Continue</button>
+              <button type="submit" id="btn-reg-submit" class="primary-btn hidden">Get my pass</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Live mini-ticket preview -->
+        <aside class="mini-ticket-wrap" aria-label="Live ticket preview">
+          <p class="mini-label">LIVE PASS PREVIEW</p>
+          <div class="ticket-card mini-ticket" id="mini-ticket">
+            <div class="ticket-dna-bar"></div>
+            <div class="ticket-top">
+              <div class="ticket-header">
+                <span class="ticket-kicker-wrap">
+                  <svg viewBox="0 0 44 26" width="18" height="11" aria-hidden="true">
+                    <path d="M14.5 4.5L5.5 13" stroke="#EA4335" stroke-width="4.5" stroke-linecap="round"/>
+                    <path d="M5.5 13L14.5 21.5" stroke="#4285F4" stroke-width="4.5" stroke-linecap="round"/>
+                    <path d="M29.5 4.5L38.5 13" stroke="#FBBC04" stroke-width="4.5" stroke-linecap="round"/>
+                    <path d="M38.5 13L29.5 21.5" stroke="#34A853" stroke-width="4.5" stroke-linecap="round"/>
+                  </svg>
+                  <span class="ticket-kicker" id="mini-event-name">GDGC EVENT</span>
+                </span>
+                <span class="status-ribbon status-draft">Draft</span>
+              </div>
+              <p class="mini-name" id="mini-name">Your Name</p>
+              <div class="ticket-grid">
+                <div><span class="lbl">ROLL NO.</span><span class="val tabular" id="mini-roll">—</span></div>
+                <div><span class="lbl">BRANCH</span><span class="val" id="mini-branch">—</span></div>
+                <div><span class="lbl">YEAR</span><span class="val" id="mini-year">—</span></div>
+              </div>
+            </div>
+            <div class="ticket-tear">
+              <span class="notch notch-l"></span>
+              <span class="tear-line"></span>
+              <span class="notch notch-r"></span>
+            </div>
+            <div class="ticket-stub mini-stub">
+              <span class="stub-caption" id="mini-email">signed-in@campus.edu</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Ticket printing interstitial (shown ONLY after backend confirms) -->
+      <div id="printing-overlay" class="printing-overlay hidden" role="status" aria-live="polite">
+        <div class="printer-slot">
+          <div class="printing-ticket">
+            <div class="ticket-dna-bar"></div>
+            <div class="printing-ticket-inner">
+              <svg viewBox="0 0 44 26" width="32" height="19" aria-hidden="true">
+                <path d="M14.5 4.5L5.5 13" stroke="#EA4335" stroke-width="4.5" stroke-linecap="round"/>
+                <path d="M5.5 13L14.5 21.5" stroke="#4285F4" stroke-width="4.5" stroke-linecap="round"/>
+                <path d="M29.5 4.5L38.5 13" stroke="#FBBC04" stroke-width="4.5" stroke-linecap="round"/>
+                <path d="M38.5 13L29.5 21.5" stroke="#34A853" stroke-width="4.5" stroke-linecap="round"/>
+              </svg>
+              <span>GDGC PASS</span>
+            </div>
+          </div>
+        </div>
+        <p class="printing-text">Issuing your GDGC pass…</p>
+      </div>
+    </section>
+
+    <!-- VIEW: Student Digital Pass -->
+    <section id="view-pass" class="view hidden" aria-label="Your Digital Event Pass">
+      <div class="pass-top-bar">
+        <button id="btn-pass-back" class="ghost-btn back-btn" type="button">
+          <svg class="lucide-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6"/>
+          </svg>
+          <span>My Passes</span>
+        </button>
+      </div>
+
+      <div class="pass-wrap">
+        <article class="ticket-card pass-card" id="pass-card">
+          <div class="ticket-dna-bar"></div>
+          <div class="ticket-holo" id="pass-holo"></div>
+
+          <div class="ticket-top">
+            <div class="ticket-header">
+              <span class="ticket-kicker-wrap">
+                <svg viewBox="0 0 44 26" width="22" height="13" aria-hidden="true">
+                  <path d="M14.5 4.5L5.5 13" stroke="#EA4335" stroke-width="4.5" stroke-linecap="round"/>
+                  <path d="M5.5 13L14.5 21.5" stroke="#4285F4" stroke-width="4.5" stroke-linecap="round"/>
+                  <path d="M29.5 4.5L38.5 13" stroke="#FBBC04" stroke-width="4.5" stroke-linecap="round"/>
+                  <path d="M38.5 13L29.5 21.5" stroke="#34A853" stroke-width="4.5" stroke-linecap="round"/>
+                </svg>
+                <span class="ticket-kicker">GDGC OFFICIAL PASS</span>
+              </span>
+              <span id="pass-status-ribbon" class="status-ribbon status-registered">Registered</span>
+            </div>
+
+            <h2 class="ticket-event" id="pass-event-name">Campus Fest 2027</h2>
+            <p class="ticket-venue" id="pass-event-details">Jan 15 · 5:00 PM · Main Auditorium</p>
+
+            <div class="holder-row">
+              <img id="pass-avatar" class="holder-avatar hidden" alt="" referrerpolicy="no-referrer">
+              <div class="holder-info">
+                <p class="holder-name" id="pass-holder-name">—</p>
+                <p class="holder-email" id="pass-holder-email">—</p>
+              </div>
+            </div>
+
+            <div class="ticket-grid pass-details-grid">
+              <div><span class="lbl">ROLL NO.</span><span class="val tabular" id="pass-roll">—</span></div>
+              <div><span class="lbl">BRANCH</span><span class="val" id="pass-branch">—</span></div>
+              <div><span class="lbl">YEAR</span><span class="val" id="pass-year">—</span></div>
+            </div>
+          </div>
+
+          <div class="ticket-tear">
+            <span class="notch notch-l"></span>
+            <span class="tear-line"></span>
+            <span class="notch notch-r"></span>
+          </div>
+
+          <div class="ticket-stub" id="pass-stub">
+            <!-- Active rotating QR state -->
+            <div id="pass-qr-state" class="qr-stage">
+              <div class="qr-ring-wrap" id="qr-ring-wrap">
+                <svg class="qr-ring-svg" viewBox="0 0 220 220" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="googleRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#4285F4"/>
+                      <stop offset="34%" stop-color="#34A853"/>
+                      <stop offset="67%" stop-color="#FBBC04"/>
+                      <stop offset="100%" stop-color="#EA4335"/>
+                    </linearGradient>
+                  </defs>
+                  <rect class="ring-track" x="6" y="6" width="208" height="208" rx="24"/>
+                  <rect class="ring-progress" id="qr-ring-progress" x="6" y="6" width="208" height="208" rx="24"/>
+                </svg>
+                <div class="qr-panel" id="qr-panel">
+                  <div id="qr-code-target" class="qr-code-target" role="img" aria-label="Rotating entry QR code"></div>
+                </div>
+              </div>
+              <div class="qr-meta-row">
+                <span class="qr-timer-text tabular">Refreshes in <strong id="qr-seconds-left">30</strong>s</span>
+                <span class="qr-token-preview tabular" id="qr-token-preview"></span>
+              </div>
+            </div>
+
+            <!-- Checked-in stamped state -->
+            <div id="pass-checkedin-state" class="checkedin-stage hidden">
+              <div class="stamp-badge" id="pass-stamp-badge">
+                <span class="stamp-word">CHECKED IN</span>
+                <span class="stamp-time tabular" id="pass-checkedin-time">at 00:00</span>
+              </div>
+              <p class="checkedin-note">Pass redeemed. Enjoy the event!</p>
+            </div>
+          </div>
+        </article>
+
+        <div class="pass-actions">
+          <button id="btn-boost-brightness" class="secondary-btn action-sun" type="button">
+            <svg class="lucide-icon icon-anim-spin" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+            </svg>
+            <span>Boost brightness</span>
+          </button>
+          <button id="btn-add-calendar" class="secondary-btn action-cal" type="button">
+            <svg class="lucide-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M12 14v4"/><path d="M10 16h4"/>
+            </svg>
+            <span>Add to Calendar</span>
+          </button>
+          <button id="btn-enable-tilt" class="ghost-btn hidden" type="button">
+            <svg class="lucide-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
+            </svg>
+            <span>Enable tilt sheen</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Boost Brightness Fullscreen Panel -->
+      <div id="boost-modal" class="boost-modal hidden" role="dialog" aria-modal="true" aria-label="High brightness QR display">
+        <div class="boost-card">
+          <div class="boost-brand">
+            <svg viewBox="0 0 44 26" width="28" height="16" aria-hidden="true">
+              <path d="M14.5 4.5L5.5 13" stroke="#EA4335" stroke-width="4.5" stroke-linecap="round"/>
+              <path d="M5.5 13L14.5 21.5" stroke="#4285F4" stroke-width="4.5" stroke-linecap="round"/>
+              <path d="M29.5 4.5L38.5 13" stroke="#FBBC04" stroke-width="4.5" stroke-linecap="round"/>
+              <path d="M38.5 13L29.5 21.5" stroke="#34A853" stroke-width="4.5" stroke-linecap="round"/>
+            </svg>
+            <p class="boost-title" id="boost-student-name">Student Pass</p>
+          </div>
+          <div id="boost-qr-target" class="boost-qr-target"></div>
+          <p class="boost-timer tabular">Rotates in <strong id="boost-seconds-left">30</strong>s</p>
+          <button id="btn-close-boost" class="primary-btn" type="button">Done</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: Organizer Portal -->
+    <section id="view-organizer" class="view hidden" aria-label="Organizer Portal">
+      <nav class="org-tabs org-tabs-5" role="tablist" aria-label="Organizer sections">
+        <button class="org-tab active" role="tab" aria-selected="true" data-tab="overview" id="tab-overview">Overview</button>
+        <button class="org-tab" role="tab" aria-selected="false" data-tab="events" id="tab-events">Events</button>
+        <button class="org-tab" role="tab" aria-selected="false" data-tab="scanner" id="tab-scanner">Scanner</button>
+        <button class="org-tab" role="tab" aria-selected="false" data-tab="search" id="tab-search">Catalogue</button>
+        <button class="org-tab" role="tab" aria-selected="false" data-tab="dashboard" id="tab-dashboard">Monitor</button>
+      </nav>
+
+      <!-- Active Event Context Bar (shown for Scanner / Search / Monitor) -->
+      <div id="org-context-bar" class="org-context-bar hidden">
+        <label for="org-event-select" class="org-context-label">Active event:</label>
+        <select id="org-event-select" class="field-input org-event-select"></select>
+      </div>
+
+      <!-- TAB: Overview -->
+      <div id="org-panel-overview" class="org-panel active" role="tabpanel" aria-labelledby="tab-overview">
+        <div class="dash-header">
+          <div>
+            <h2>GDGC Platform Overview</h2>
+            <p class="muted-text">Aggregated activity across all GDGC events.</p>
+          </div>
+          <button id="btn-overview-create" class="primary-btn" type="button">+ Create Event</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-blue">
+            <span class="kpi-label">Published Events</span>
+            <span class="kpi-val tabular" id="ov-published">0</span>
+          </div>
+          <div class="kpi-card kpi-yellow">
+            <span class="kpi-label">Active / Upcoming</span>
+            <span class="kpi-val tabular" id="ov-active">0</span>
+          </div>
+          <div class="kpi-card kpi-green kpi-accent">
+            <span class="kpi-label">Total Registrations</span>
+            <span class="kpi-val tabular" id="ov-registrations">0</span>
+          </div>
+          <div class="kpi-card kpi-red">
+            <span class="kpi-label">Total Check-ins</span>
+            <span class="kpi-val tabular" id="ov-checkins">0</span>
+          </div>
+        </div>
+
+        <section class="dash-card">
+          <h3>Events at a Glance</h3>
+          <div id="overview-events-list" class="overview-events-list"></div>
+        </section>
+      </div>
+
+      <!-- TAB: Events Management & Create/Edit -->
+      <div id="org-panel-events" class="org-panel hidden" role="tabpanel" aria-labelledby="tab-events">
+        <div class="dash-header">
+          <div>
+            <h2>Events Management</h2>
+            <p class="muted-text">Manage Drafts separately from Published events.</p>
+          </div>
+          <button id="btn-open-create-event" class="primary-btn" type="button">+ Create Event</button>
+        </div>
+
+        <div class="org-subtabs" role="tablist" aria-label="Event publication tabs">
+          <button class="filter-chip active" type="button" role="tab" aria-selected="true" data-evtab="draft" id="org-events-subtab-drafts">
+            Drafts <span class="nav-count" id="org-drafts-count">0</span>
+          </button>
+          <button class="filter-chip" type="button" role="tab" aria-selected="false" data-evtab="published" id="org-events-subtab-published">
+            Published <span class="nav-count" id="org-published-count">0</span>
+          </button>
+        </div>
+
+        <!-- Restart Registration Inline Modal/Card -->
+        <section id="restart-reg-card" class="dash-card restart-reg-card hidden">
+          <div class="editor-head">
+            <h3 id="restart-reg-title">Restart Registration</h3>
+            <button id="btn-close-restart-reg" class="ghost-btn" type="button">Cancel</button>
+          </div>
+          <p class="muted-text" style="margin-top:0;">Choose how long to reopen registrations for this event (cannot extend past event end if set).</p>
+          <div class="chip-grid" style="margin-bottom:14px;">
+            <button type="button" class="choice-chip restart-preset" data-hours="1">+1 Hour</button>
+            <button type="button" class="choice-chip restart-preset" data-hours="6">+6 Hours</button>
+            <button type="button" class="choice-chip restart-preset" data-hours="24">+24 Hours</button>
+            <button type="button" class="choice-chip restart-preset" data-hours="72">+3 Days</button>
+          </div>
+          <div class="editor-field" style="margin-bottom:14px;">
+            <label for="restart-reg-end-input">New registration closing date & time *</label>
+            <input id="restart-reg-end-input" type="datetime-local" class="field-input">
+          </div>
+          <p id="restart-reg-error" class="inline-error hidden" role="alert"></p>
+          <div class="editor-actions">
+            <button id="btn-confirm-restart-reg" class="primary-btn" type="button">Reopen Registration</button>
+          </div>
+        </section>
+
+        <!-- Event Editor Drawer / Card -->
+        <section id="event-editor-card" class="dash-card event-editor-card hidden">
+          <div class="editor-head">
+            <h3 id="event-editor-title">Create New Event</h3>
+            <button id="btn-close-editor" class="ghost-btn" type="button">Cancel</button>
+          </div>
+
+          <form id="event-editor-form" class="editor-form" novalidate>
+            <div class="editor-grid">
+              <div class="editor-field editor-span-2">
+                <label for="ev-name">Event name *</label>
+                <input id="ev-name" type="text" class="field-input" maxlength="100" required placeholder="e.g. Cloud Study Jam 2027">
+              </div>
+              <div class="editor-field editor-span-2">
+                <label for="ev-tagline">Tagline</label>
+                <input id="ev-tagline" type="text" class="field-input" maxlength="140" placeholder="e.g. Hands-on Google Cloud & Kubernetes workshop">
+              </div>
+              <div class="editor-field editor-span-2">
+                <label for="ev-description">Description</label>
+                <textarea id="ev-description" class="field-input editor-textarea" rows="3" maxlength="2000" placeholder="Agenda, prerequisites, speakers, and what attendees will build…"></textarea>
+              </div>
+              <div class="editor-field">
+                <label for="ev-venue">Venue *</label>
+                <input id="ev-venue" type="text" class="field-input" maxlength="140" required placeholder="Main Auditorium">
+              </div>
+              <div class="editor-field">
+                <label for="ev-capacity">Capacity (0 or blank = unlimited)</label>
+                <input id="ev-capacity" type="number" min="0" max="100000" class="field-input tabular" placeholder="e.g. 200 (0 = unlimited)">
+              </div>
+              <div class="editor-field">
+                <label for="ev-start">Event start *</label>
+                <input id="ev-start" type="datetime-local" class="field-input" required>
+              </div>
+              <div class="editor-field">
+                <label for="ev-end">Event end (optional)</label>
+                <input id="ev-end" type="datetime-local" class="field-input">
+              </div>
+              <div class="editor-field">
+                <label for="ev-reg-start">Registration opens (optional)</label>
+                <input id="ev-reg-start" type="datetime-local" class="field-input">
+              </div>
+              <div class="editor-field">
+                <label for="ev-reg-end">Registration closes (optional)</label>
+                <input id="ev-reg-end" type="datetime-local" class="field-input">
+              </div>
+            </div>
+
+            <label class="editor-checkbox">
+              <input id="ev-reg-open" type="checkbox" checked>
+              <span>Registration open (uncheck to manually pause or close registrations)</span>
+            </label>
+
+            <p id="event-editor-error" class="inline-error hidden" role="alert"></p>
+
+            <div class="editor-actions">
+              <button id="btn-save-draft" class="secondary-btn" type="button">Save as Draft</button>
+              <button id="btn-save-publish" class="primary-btn" type="submit">Publish Event</button>
+            </div>
+          </form>
+        </section>
+
+        <div id="org-events-list" class="org-events-list"></div>
+      </div>
+
+      <!-- TAB: Scanner -->
+      <div id="org-panel-scanner" class="org-panel hidden" role="tabpanel" aria-labelledby="tab-scanner">
+        <div class="scanner-shell" id="scanner-shell">
+          <video id="scanner-video" class="scanner-video" playsinline muted></video>
+          <canvas id="scanner-canvas" class="hidden"></canvas>
+
+          <div class="scanner-reticle" aria-hidden="true">
+            <div class="reticle-frame">
+              <span class="reticle-corner rc-tl"></span>
+              <span class="reticle-corner rc-tr"></span>
+              <span class="reticle-corner rc-br"></span>
+              <span class="reticle-corner rc-bl"></span>
+              <div class="reticle-laser"></div>
+            </div>
+            <p class="reticle-hint" id="scanner-reticle-hint">Point camera at student's rotating QR</p>
+          </div>
+
+          <!-- Scan result flash overlay -->
+          <div id="scan-feedback" class="scan-feedback hidden" role="status" aria-live="assertive">
+            <div class="scan-feedback-card">
+              <span class="scan-badge" id="scan-badge">CHECKED IN</span>
+              <h3 class="scan-name" id="scan-name">—</h3>
+              <p class="scan-sub tabular" id="scan-sub">—</p>
+              <p class="scan-detail" id="scan-detail"></p>
+            </div>
+          </div>
+
+          <!-- Camera unavailable / permission denied fallback -->
+          <div id="scanner-fallback" class="scanner-fallback hidden">
+            <div class="empty-badge" aria-hidden="true">
+              <svg class="lucide-icon" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>
+              </svg>
+            </div>
+            <h3 id="scanner-fallback-title">Camera unavailable</h3>
+            <p id="scanner-fallback-msg" class="muted-text">Allow camera access to scan passes, or check students in manually.</p>
+            <div class="fallback-btns">
+              <button id="btn-retry-camera" class="secondary-btn" type="button">Try camera again</button>
+              <button id="btn-goto-search" class="primary-btn" type="button">Open Manual Search</button>
+            </div>
+          </div>
+
+          <!-- Thumb-reachable bottom controls -->
+          <div class="scanner-controls">
+            <button id="btn-torch" class="scanner-ctrl-btn hidden" type="button" aria-pressed="false">
+              <svg class="lucide-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12z"/><line x1="6" x2="18" y1="6" y2="6"/><line x1="12" x2="12" y1="12" y2="12"/>
+              </svg>
+              <span>Torch</span>
+            </button>
+            <button id="btn-scanner-pause" class="scanner-ctrl-btn" type="button">
+              <svg id="icon-pause" class="lucide-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>
+              </svg>
+              <svg id="icon-play" class="lucide-icon hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="6 3 20 12 6 21 6 3"/>
+              </svg>
+              <span id="pause-btn-label">Pause</span>
+            </button>
+            <button id="btn-scanner-search-jump" class="scanner-ctrl-btn" type="button">
+              <svg class="lucide-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+              <span>Search</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: Student Catalogue (Faceted Search & Pagination) -->
+      <div id="org-panel-search" class="org-panel hidden" role="tabpanel" aria-labelledby="tab-search">
+        <div class="catalogue-controls dash-card">
+          <div class="search-bar-wrap">
+            <div class="search-input-box">
+              <svg class="lucide-icon search-lead-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+              <label for="org-search-input" class="sr-only">Search students by name, roll number, or email</label>
+              <input id="org-search-input" type="search" class="field-input search-input" placeholder="Search roll no., name, or email…">
+            </div>
+            <button id="btn-catalogue-export-csv" class="secondary-btn" type="button">Export Filtered CSV</button>
+          </div>
+
+          <div class="catalogue-facets">
+            <div class="facet-group">
+              <span class="facet-label">Academic Year</span>
+              <div id="cat-filter-years" class="filter-row"></div>
+            </div>
+            <div class="facet-group">
+              <span class="facet-label">Branch / Stream</span>
+              <div id="cat-filter-branches" class="filter-row"></div>
+            </div>
+            <div class="facet-group">
+              <span class="facet-label">Check-in Status</span>
+              <div id="cat-filter-status" class="filter-row">
+                <button class="filter-chip active" type="button" data-status="all">All</button>
+                <button class="filter-chip" type="button" data-status="checked_in">Checked In</button>
+                <button class="filter-chip" type="button" data-status="registered">Not Checked In</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="catalogue-summary-row">
+            <span class="muted-text" id="cat-active-summary">All students</span>
+            <div class="catalogue-summary-actions">
+              <span class="search-count tabular" id="org-search-count">0 matching</span>
+              <button id="btn-cat-reset" class="ghost-btn" type="button">Reset Filters</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="org-attendee-list" class="attendee-list"></div>
+
+        <div id="cat-pagination" class="cat-pagination hidden">
+          <button id="btn-cat-prev" class="ghost-btn" type="button">Previous</button>
+          <span id="cat-page-info" class="tabular muted-text">Page 1</span>
+          <button id="btn-cat-next" class="ghost-btn" type="button">Next</button>
+        </div>
+      </div>
+
+      <!-- TAB: Event Monitoring Dashboard -->
+      <div id="org-panel-dashboard" class="org-panel hidden" role="tabpanel" aria-labelledby="tab-dashboard">
+        <div class="dash-header">
+          <div>
+            <h2 id="dash-title">Live Attendance</h2>
+            <p class="muted-text" id="dash-subtitle">Real-time count for the selected event.</p>
+          </div>
+          <button id="btn-export-csv" class="primary-btn" type="button">
+            <svg class="lucide-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
+            </svg>
+            <span>Export CSV</span>
+          </button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-blue">
+            <span class="kpi-label">Registered <span id="kpi-capacity-badge" class="kpi-full-badge hidden">FULL</span></span>
+            <span class="kpi-val tabular" id="kpi-registered">0</span>
+          </div>
+          <div class="kpi-card kpi-green kpi-accent">
+            <span class="kpi-label">Checked In</span>
+            <span class="kpi-val tabular" id="kpi-checkedin">0</span>
+          </div>
+          <div class="kpi-card kpi-yellow">
+            <span class="kpi-label">Remaining</span>
+            <span class="kpi-val tabular" id="kpi-remaining">0</span>
+          </div>
+          <div class="kpi-card kpi-red">
+            <span class="kpi-label">Check-in Rate</span>
+            <span class="kpi-val tabular" id="kpi-rate">0%</span>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <section class="dash-card">
+            <h3>Branch Breakdown</h3>
+            <div id="branch-bars" class="branch-bars"></div>
+          </section>
+
+          <section class="dash-card">
+            <h3>Arrivals Over Time <span class="muted-inline">(10m buckets)</span></h3>
+            <div id="arrivals-sparkline" class="sparkline-wrap"></div>
+          </section>
+        </div>
+
+        <section class="dash-card">
+          <h3>Recent Check-Ins <span class="muted-inline">(Last 3 hours · max 10)</span></h3>
+          <ul id="recent-checkins-list" class="recent-list"></ul>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

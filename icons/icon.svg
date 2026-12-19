@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g-bar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4285F4"/>
+      <stop offset="34%" stop-color="#EA4335"/>
+      <stop offset="68%" stop-color="#FBBC04"/>
+      <stop offset="100%" stop-color="#34A853"/>
+    </linearGradient>
+    <linearGradient id="g-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F1F3F4"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g-bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="#DADCE0" stroke-width="6"/>
+  <!-- Ticket silhouette -->
+  <path d="M104 128h304a28 28 0 0 1 28 28v56a32 32 0 0 0 0 64v80a28 28 0 0 1-28 28H104a28 28 0 0 1-28-28v-80a32 32 0 0 0 0-64v-56a28 28 0 0 1 28-28z" fill="#FFFFFF" stroke="#E8EAED" stroke-width="6"/>
+  <!-- Top Google 4-color DNA bar -->
+  <rect x="112" y="148" width="288" height="12" rx="6" fill="url(#g-bar)"/>
+  <!-- GDGC Bracket Logo < > -->
+  <g stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <!-- Left < -->
+    <path d="M214 198 L160 238" stroke="#EA4335"/>
+    <path d="M160 238 L214 278" stroke="#4285F4"/>
+    <!-- Right > -->
+    <path d="M298 198 L352 238" stroke="#FBBC04"/>
+    <path d="M352 238 L298 278" stroke="#34A853"/>
+  </g>
+  <!-- Tear perforation -->
+  <line x1="112" y1="308" x2="400" y2="308" stroke="#DADCE0" stroke-width="6" stroke-dasharray="14 14" stroke-linecap="round"/>
+  <!-- Mini QR / Pass stub dots in Google colors -->
+  <circle cx="202" cy="346" r="11" fill="#4285F4"/>
+  <circle cx="238" cy="346" r="11" fill="#EA4335"/>
+  <circle cx="274" cy="346" r="11" fill="#FBBC04"/>
+  <circle cx="310" cy="346" r="11" fill="#34A853"/>
+</svg>

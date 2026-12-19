@@ -1,0 +1,38 @@
+# Firebase CLI & Hosting cache
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+pubsub-debug.log
+database-debug.log
+emulator-data/
+# Node / dependencies (if installed locally for tests or tooling)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+# Environment & local secrets
+.env
+.env.*
+*.local
+serviceAccountKey*.json
+*-adminsdk-*.json
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+DEPLOY.md
+PROGRESS.md
+# Test & temporary artifacts
+coverage/
+.nyc_output/
+tmp/
+temp/
